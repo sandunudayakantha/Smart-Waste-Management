@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import axios from 'axios'
+import axios from '../utils/axios'
 import { CreditCard, Clock, CheckCircle, AlertTriangle, FileText } from 'lucide-react'
 
 const MyBills = () => {
@@ -14,7 +14,7 @@ const MyBills = () => {
 
   const fetchBills = async () => {
     try {
-      const response = await axios.get('/api/bills/my-bills')
+      const response = await axios.get('/bills/my-bills')
       setBills(response.data.data || [])
     } catch (error) {
       console.error('Error fetching bills:', error)

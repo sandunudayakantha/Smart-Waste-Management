@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useAuth } from '../contexts/AuthContext'
-import axios from 'axios'
+import axios from '../utils/axios'
 import toast from 'react-hot-toast'
 import DatePicker from 'react-datepicker'
 import 'react-datepicker/dist/react-datepicker.css'
@@ -24,7 +24,7 @@ const ScheduleCollection = () => {
 
   const fetchBinTag = async () => {
     try {
-      const response = await axios.get('/api/auth/me')
+      const response = await axios.get('/auth/me')
       if (response.data.data.binTag) {
         setBinTag(response.data.data.binTag)
       }
@@ -64,7 +64,7 @@ const ScheduleCollection = () => {
     setLoading(true)
 
     try {
-      const response = await axios.post('/api/collections', formData)
+      const response = await axios.post('/collections', formData)
       toast.success('Collection request submitted successfully!')
       
       // Reset form

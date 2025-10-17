@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useAuth } from '../contexts/AuthContext'
-import axios from 'axios'
+import axios from '../utils/axios'
 import { QrCode, Download, Printer, Copy } from 'lucide-react'
 import toast from 'react-hot-toast'
 
@@ -15,7 +15,7 @@ const QRTag = () => {
 
   const fetchBinTag = async () => {
     try {
-      const response = await axios.get('/api/auth/me')
+      const response = await axios.get('/auth/me')
       if (response.data.data.binTag) {
         setBinTag(response.data.data.binTag)
       }

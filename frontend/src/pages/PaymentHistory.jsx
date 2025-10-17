@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
-import axios from 'axios'
-import { CheckCircle, Clock, XCircle, CreditCard, Calendar } from 'lucide-react'
+import axios from '../utils/axios'
+import { CheckCircle, Clock, XCircle, CreditCard, Calendar, Download } from 'lucide-react'
+import toast from 'react-hot-toast'
+import jsPDF from 'jspdf'
 
 const PaymentHistory = () => {
   const [payments, setPayments] = useState([])
@@ -12,12 +14,129 @@ const PaymentHistory = () => {
 
   const fetchPayments = async () => {
     try {
-      const response = await axios.get('/api/bills/payment-history')
+      const response = await axios.get('/bills/payment-history')
       setPayments(response.data.data || [])
     } catch (error) {
       console.error('Error fetching payments:', error)
     } finally {
       setLoading(false)
+    }
+  }
+
+  const downloadReceipt = async (payment) => {
+    try {
+      toast.loading('Generating receipt...', { id: 'receipt' })
+      
+      // Create PDF
+      const doc = new jsPDF()
+      
+      // Header
+      doc.setFillColor(37, 99, 235) // Blue color
+      doc.rect(0, 0, 210, 40, 'F')
+      
+      doc.setTextColor(255, 255, 255)
+      doc.setFontSize(24)
+      doc.text('PAYMENT RECEIPT', 105, 20, { align: 'center' })
+      
+      doc.setFontSize(12)
+      doc.text('Smart Waste Management System', 105, 30, { align: 'center' })
+      
+      // Reset text color
+      doc.setTextColor(0, 0, 0)
+      
+      // Receipt details
+      doc.setFontSize(10)
+      doc.text(`Receipt Number: ${payment.receipt.receiptNumber}`, 20, 55)
+      doc.text(`Transaction ID: ${payment.transactionId}`, 20, 62)
+      doc.text(`Date: ${new Date(payment.createdAt).toLocaleDateString()}`, 20, 69)
+      doc.text(`Time: ${new Date(payment.createdAt).toLocaleTimeString()}`, 20, 76)
+      
+      // Divider
+      doc.setDrawColor(200, 200, 200)
+      doc.line(20, 85, 190, 85)
+      
+      // Payment Information
+      doc.setFontSize(14)
+      doc.setFont(undefined, 'bold')
+      doc.text('Payment Information', 20, 95)
+      
+      doc.setFontSize(11)
+      doc.setFont(undefined, 'normal')
+      doc.text(`Amount Paid:`, 20, 105)
+      doc.setFont(undefined, 'bold')
+      doc.text(`LKR ${payment.amount.toFixed(2)}`, 100, 105)
+      
+      doc.setFont(undefined, 'normal')
+      doc.text(`Payment Method:`, 20, 113)
+      doc.text(`${payment.method.toUpperCase()}`, 100, 113)
+      
+      doc.text(`Payment Status:`, 20, 121)
+      doc.setTextColor(34, 197, 94) // Green color
+      doc.text(`${payment.status.toUpperCase()}`, 100, 121)
+      doc.setTextColor(0, 0, 0)
+      
+      if (payment.paymentDetails?.cardLast4) {
+        doc.text(`Card Number:`, 20, 129)
+        doc.text(`**** **** **** ${payment.paymentDetails.cardLast4}`, 100, 129)
+      }
+      
+      if (payment.paymentDetails?.cardBrand) {
+        doc.text(`Card Brand:`, 20, 137)
+        doc.text(`${payment.paymentDetails.cardBrand}`, 100, 137)
+      }
+      
+      // Divider
+      doc.line(20, 147, 190, 147)
+      
+      // Bill Information
+      if (payment.billId) {
+        doc.setFontSize(14)
+        doc.setFont(undefined, 'bold')
+        doc.text('Bill Information', 20, 157)
+        
+        doc.setFontSize(11)
+        doc.setFont(undefined, 'normal')
+        doc.text(`Bill Number:`, 20, 167)
+        doc.text(`${payment.billId.billNumber}`, 100, 167)
+        
+        if (payment.billId.description) {
+          doc.text(`Description:`, 20, 175)
+          const description = payment.billId.description.substring(0, 50)
+          doc.text(description, 100, 175)
+        }
+      }
+      
+      // Notes
+      if (payment.notes) {
+        doc.line(20, 187, 190, 187)
+        doc.setFontSize(14)
+        doc.setFont(undefined, 'bold')
+        doc.text('Notes', 20, 197)
+        
+        doc.setFontSize(10)
+        doc.setFont(undefined, 'normal')
+        const splitNotes = doc.splitTextToSize(payment.notes, 170)
+        doc.text(splitNotes, 20, 207)
+      }
+      
+      // Footer
+      const pageHeight = doc.internal.pageSize.height
+      doc.setFillColor(240, 240, 240)
+      doc.rect(0, pageHeight - 30, 210, 30, 'F')
+      
+      doc.setFontSize(9)
+      doc.setTextColor(100, 100, 100)
+      doc.text('Thank you for using Smart Waste Management System', 105, pageHeight - 18, { align: 'center' })
+      doc.text('This is a computer-generated receipt and does not require a signature.', 105, pageHeight - 12, { align: 'center' })
+      doc.text(`Generated on: ${new Date().toLocaleString()}`, 105, pageHeight - 6, { align: 'center' })
+      
+      // Save PDF
+      doc.save(`Receipt_${payment.receipt.receiptNumber}.pdf`)
+      
+      toast.success('Receipt downloaded successfully!', { id: 'receipt' })
+    } catch (error) {
+      console.error('Error generating receipt:', error)
+      toast.error('Failed to generate receipt', { id: 'receipt' })
     }
   }
 
@@ -81,7 +200,7 @@ const PaymentHistory = () => {
           </div>
           <div className="ml-4">
             <p className="text-sm font-medium text-gray-600">Total Amount Paid</p>
-            <p className="text-2xl font-bold text-gray-900">${totalPaid.toFixed(2)}</p>
+            <p className="text-2xl font-bold text-gray-900">LKR {totalPaid.toFixed(2)}</p>
           </div>
         </div>
       </div>
@@ -109,7 +228,7 @@ const PaymentHistory = () => {
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
                     <div>
                       <p className="text-sm text-gray-600">Amount</p>
-                      <p className="font-medium text-gray-900">${payment.amount.toFixed(2)}</p>
+                      <p className="font-medium text-gray-900">LKR {payment.amount.toFixed(2)}</p>
                     </div>
                     <div>
                       <p className="text-sm text-gray-600">Payment Method</p>
@@ -188,8 +307,12 @@ const PaymentHistory = () => {
                     </div>
 
                     {payment.status === 'completed' && (
-                      <button className="btn-secondary text-sm">
-                        Download Receipt
+                      <button 
+                        onClick={() => downloadReceipt(payment)}
+                        className="btn-secondary text-sm flex items-center space-x-2"
+                      >
+                        <Download className="h-4 w-4" />
+                        <span>Download Receipt</span>
                       </button>
                     )}
                   </div>

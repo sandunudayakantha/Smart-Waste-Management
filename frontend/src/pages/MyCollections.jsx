@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
-import axios from 'axios'
+import axios from '../utils/axios'
+import toast from 'react-hot-toast'
 import { Clock, CheckCircle, AlertCircle, XCircle, Calendar, Package } from 'lucide-react'
 
 const MyCollections = () => {
@@ -13,7 +14,7 @@ const MyCollections = () => {
 
   const fetchCollections = async () => {
     try {
-      const response = await axios.get('/api/collections/my-requests')
+      const response = await axios.get('/collections/my-requests')
       setCollections(response.data.data || [])
     } catch (error) {
       console.error('Error fetching collections:', error)
@@ -61,15 +62,18 @@ const MyCollections = () => {
     : collections.filter(c => c.status === filter)
 
   const cancelCollection = async (collectionId) => {
-    if (!window.confirm('Are you sure you want to cancel this collection request?')) {
+    if (!window.confirm('Are you sure you want to cancel and delete this collection request? This action cannot be undone.')) {
       return
     }
 
     try {
-      await axios.put(`/api/collections/${collectionId}/cancel`)
+      await axios.delete(`/collections/${collectionId}`)
+      toast.success('Collection request deleted successfully')
       fetchCollections() // Refresh the list
     } catch (error) {
-      console.error('Error cancelling collection:', error)
+      const message = error.response?.data?.message || 'Failed to delete collection request'
+      toast.error(message)
+      console.error('Error deleting collection:', error)
     }
   }
 
@@ -170,13 +174,18 @@ const MyCollections = () => {
                       </span>
                     </div>
 
-                    {['pending', 'confirmed'].includes(collection.status) && (
+                    {collection.status === 'pending' && (
                       <button
                         onClick={() => cancelCollection(collection._id)}
                         className="btn-danger text-sm"
                       >
                         Cancel Request
                       </button>
+                    )}
+                    {collection.status === 'confirmed' && (
+                      <span className="text-sm text-green-600 font-medium">
+                        ✓ Accepted by Authority
+                      </span>
                     )}
                   </div>
                 </div>

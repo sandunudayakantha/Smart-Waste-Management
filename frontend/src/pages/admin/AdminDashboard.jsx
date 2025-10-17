@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import axios from 'axios'
+import axios from '../../utils/axios'
 import { 
   Package, 
   CreditCard, 
@@ -33,7 +33,7 @@ const AdminDashboard = () => {
 
   const fetchAnalytics = async () => {
     try {
-      const response = await axios.get('/api/analytics/dashboard')
+      const response = await axios.get('/analytics/dashboard')
       setAnalytics(response.data.data)
     } catch (error) {
       console.error('Error fetching analytics:', error)

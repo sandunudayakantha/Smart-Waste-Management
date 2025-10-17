@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
-import axios from 'axios'
+import axios from '../../utils/axios'
+import toast from 'react-hot-toast'
 import { Clock, CheckCircle, AlertCircle, XCircle, User, MapPin, Calendar } from 'lucide-react'
 
 const AdminCollections = () => {
@@ -30,7 +31,7 @@ const AdminCollections = () => {
         ...filter
       })
 
-      const response = await axios.get(`/api/collections?${params}`)
+      const response = await axios.get(`/collections?${params}`)
       setCollections(response.data.data || [])
       setPagination(prev => ({
         ...prev,
@@ -86,6 +87,42 @@ const AdminCollections = () => {
     setPagination(prev => ({ ...prev, page: 1 }))
   }
 
+  const acceptRequest = async (collectionId) => {
+    if (!window.confirm('Are you sure you want to accept this collection request?')) {
+      return
+    }
+
+    try {
+      await axios.put(`/collections/${collectionId}/accept`)
+      toast.success('Collection request accepted successfully')
+      fetchCollections() // Refresh the list
+    } catch (error) {
+      const message = error.response?.data?.message || 'Failed to accept request'
+      toast.error(message)
+      console.error('Error accepting request:', error)
+    }
+  }
+
+  const declineRequest = async (collectionId) => {
+    const reason = prompt('Enter reason for declining (optional):')
+    
+    if (reason === null) return // User clicked cancel
+
+    if (!window.confirm('Are you sure you want to decline this collection request?')) {
+      return
+    }
+
+    try {
+      await axios.put(`/collections/${collectionId}/decline`, { reason })
+      toast.success('Collection request declined successfully')
+      fetchCollections() // Refresh the list
+    } catch (error) {
+      const message = error.response?.data?.message || 'Failed to decline request'
+      toast.error(message)
+      console.error('Error declining request:', error)
+    }
+  }
+
   const assignDriver = async (collectionId) => {
     const driverName = prompt('Enter driver name:')
     const vehicleNumber = prompt('Enter vehicle number:')
@@ -93,15 +130,17 @@ const AdminCollections = () => {
     if (!driverName || !vehicleNumber) return
 
     try {
-      await axios.put(`/api/collections/${collectionId}/assign`, {
+      await axios.put(`/collections/${collectionId}/assign`, {
         assignedDriver: driverName, // In real app, this would be a driver ID
         assignedVehicle: vehicleNumber,
         actualDate: new Date(),
         actualTimeSlot: 'morning'
       })
-      
+      toast.success('Driver assigned successfully')
       fetchCollections() // Refresh the list
     } catch (error) {
+      const message = error.response?.data?.message || 'Failed to assign driver'
+      toast.error(message)
       console.error('Error assigning driver:', error)
     }
   }
@@ -202,16 +241,16 @@ const AdminCollections = () => {
                     <div className="flex items-center space-x-2">
                       <User className="h-4 w-4 text-gray-400" />
                       <div>
-                        <p className="text-sm font-medium text-gray-900">{collection.userId.name}</p>
-                        <p className="text-xs text-gray-500">{collection.userId.email}</p>
+                        <p className="text-sm font-medium text-gray-900">{collection.userId?.name || 'Unknown User'}</p>
+                        <p className="text-xs text-gray-500">{collection.userId?.email || 'No email'}</p>
                       </div>
                     </div>
                     
                     <div className="flex items-center space-x-2">
                       <MapPin className="h-4 w-4 text-gray-400" />
                       <div>
-                        <p className="text-sm text-gray-600">{collection.userId.address.city}</p>
-                        <p className="text-xs text-gray-500">{collection.userId.address.street}</p>
+                        <p className="text-sm text-gray-600">{collection.userId?.address?.city || 'Unknown location'}</p>
+                        <p className="text-xs text-gray-500">{collection.userId?.address?.street || ''}</p>
                       </div>
                     </div>
                     
@@ -265,14 +304,32 @@ const AdminCollections = () => {
                       </span>
                     </div>
 
-                    {collection.status === 'pending' && (
-                      <button
-                        onClick={() => assignDriver(collection._id)}
-                        className="btn-primary text-sm"
-                      >
-                        Assign Driver
-                      </button>
-                    )}
+                    <div className="flex items-center space-x-2">
+                      {collection.status === 'pending' && (
+                        <>
+                          <button
+                            onClick={() => acceptRequest(collection._id)}
+                            className="bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 transition-colors text-sm font-medium"
+                          >
+                            Accept
+                          </button>
+                          <button
+                            onClick={() => declineRequest(collection._id)}
+                            className="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 transition-colors text-sm font-medium"
+                          >
+                            Decline
+                          </button>
+                        </>
+                      )}
+                      {collection.status === 'confirmed' && (
+                        <button
+                          onClick={() => assignDriver(collection._id)}
+                          className="btn-primary text-sm"
+                        >
+                          Assign Driver
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>

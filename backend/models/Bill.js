@@ -8,8 +8,8 @@ const billSchema = new mongoose.Schema({
   },
   billNumber: {
     type: String,
-    required: true,
-    unique: true
+    unique: true,
+    sparse: true // Allows the field to be unique but not required initially (will be set by pre-save)
   },
   amount: {
     type: Number,

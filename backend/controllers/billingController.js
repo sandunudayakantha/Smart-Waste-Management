@@ -21,15 +21,24 @@ exports.getMyBills = async (req, res, next) => {
       .skip(skip)
       .limit(parseInt(limit));
 
-    const total = await Bill.countDocuments(filter);
+    // Filter bills to only show those with confirmed/in-progress/completed collection requests
+    const filteredBills = bills.filter(bill => {
+      if (!bill.collectionRequests || bill.collectionRequests.length === 0) {
+        return false;
+      }
+      // Only show bills where at least one collection request is confirmed, in-progress, or completed
+      return bill.collectionRequests.some(cr => 
+        ['confirmed', 'in-progress', 'completed'].includes(cr.status)
+      );
+    });
 
     res.status(200).json({
       success: true,
-      count: bills.length,
-      total,
+      count: filteredBills.length,
+      total: filteredBills.length,
       page: parseInt(page),
-      pages: Math.ceil(total / limit),
-      data: bills
+      pages: Math.ceil(filteredBills.length / limit),
+      data: filteredBills
     });
   } catch (error) {
     next(error);
@@ -321,6 +330,100 @@ exports.generateReceipt = async (req, res, next) => {
           paymentMethod: payment.method
         }
       }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Create payment record
+// @route   POST /api/bills/payment
+// @access  Private
+exports.createPayment = async (req, res, next) => {
+  try {
+    const { billId, amount, method, paymentDetails, notes } = req.body;
+
+    // Verify the bill exists and belongs to the user
+    const bill = await Bill.findById(billId);
+    if (!bill) {
+      return res.status(404).json({
+        success: false,
+        message: 'Bill not found'
+      });
+    }
+
+    if (bill.userId.toString() !== req.user.id) {
+      return res.status(403).json({
+        success: false,
+        message: 'Not authorized to pay this bill'
+      });
+    }
+
+    // Check if bill is already paid
+    if (bill.status === 'paid') {
+      return res.status(400).json({
+        success: false,
+        message: 'Bill is already paid'
+      });
+    }
+
+    // Create payment record
+    const payment = await Payment.create({
+      billId,
+      userId: req.user.id,
+      amount,
+      method,
+      status: 'completed',
+      paymentDetails,
+      notes,
+      processedAt: new Date()
+    });
+
+    res.status(201).json({
+      success: true,
+      message: 'Payment created successfully',
+      data: payment
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Mark bill as paid
+// @route   PUT /api/bills/:id/mark-paid
+// @access  Private
+exports.markBillAsPaid = async (req, res, next) => {
+  try {
+    const { paymentId } = req.body;
+
+    const bill = await Bill.findById(req.params.id);
+    if (!bill) {
+      return res.status(404).json({
+        success: false,
+        message: 'Bill not found'
+      });
+    }
+
+    // Check if user owns this bill
+    if (bill.userId.toString() !== req.user.id) {
+      return res.status(403).json({
+        success: false,
+        message: 'Not authorized to update this bill'
+      });
+    }
+
+    // Update bill status
+    bill.status = 'paid';
+    bill.paidDate = new Date();
+    if (paymentId) {
+      bill.transactionId = paymentId;
+    }
+    await bill.save();
+
+    res.status(200).json({
+      success: true,
+      message: 'Bill marked as paid successfully',
+      data: bill
     });
   } catch (error) {
     next(error);

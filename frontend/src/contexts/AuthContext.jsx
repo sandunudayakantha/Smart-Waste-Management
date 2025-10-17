@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect } from 'react'
-import axios from 'axios'
+import axios from '../utils/axios'
 import toast from 'react-hot-toast'
 
 const AuthContext = createContext()
@@ -17,21 +17,12 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true)
   const [token, setToken] = useState(localStorage.getItem('token'))
 
-  // Configure axios defaults
-  useEffect(() => {
-    if (token) {
-      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`
-    } else {
-      delete axios.defaults.headers.common['Authorization']
-    }
-  }, [token])
-
   // Load user on app start
   useEffect(() => {
     const loadUser = async () => {
       if (token) {
         try {
-          const response = await axios.get('/api/auth/me')
+          const response = await axios.get('/auth/me')
           setUser(response.data.data.user)
         } catch (error) {
           console.error('Error loading user:', error)
@@ -46,7 +37,8 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (email, password) => {
     try {
-      const response = await axios.post('/api/auth/login', { email, password })
+      const response = await axios.post('/auth/login', { email, password })
+      
       const { token: newToken, data } = response.data
       
       setToken(newToken)
@@ -64,9 +56,22 @@ export const AuthProvider = ({ children }) => {
 
   const register = async (userData) => {
     try {
-      const response = await axios.post('/api/auth/register', userData)
-      const { token: newToken, data } = response.data
+      const response = await axios.post('/auth/register', userData)
       
+      // Check if email verification is required
+      if (response.data.requiresVerification) {
+        toast.success(response.data.message)
+        return { 
+          success: true, 
+          data: {
+            requiresVerification: true,
+            email: userData.email
+          }
+        }
+      }
+      
+      // If no verification needed (legacy flow)
+      const { token: newToken, data } = response.data
       setToken(newToken)
       setUser(data.user)
       localStorage.setItem('token', newToken)
@@ -84,12 +89,17 @@ export const AuthProvider = ({ children }) => {
     setUser(null)
     setToken(null)
     localStorage.removeItem('token')
-    delete axios.defaults.headers.common['Authorization']
     toast.success('Logged out successfully')
   }
 
   const updateUser = (userData) => {
     setUser(userData)
+  }
+
+  const setAuthData = (newToken, userData) => {
+    setToken(newToken)
+    setUser(userData)
+    localStorage.setItem('token', newToken)
   }
 
   const isAdmin = () => {
@@ -104,6 +114,7 @@ export const AuthProvider = ({ children }) => {
     register,
     logout,
     updateUser,
+    setAuthData,
     isAdmin
   }
 

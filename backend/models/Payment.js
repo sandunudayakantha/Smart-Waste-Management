@@ -28,8 +28,8 @@ const paymentSchema = new mongoose.Schema({
   },
   transactionId: {
     type: String,
-    required: true,
-    unique: true
+    unique: true,
+    sparse: true
   },
   stripePaymentIntentId: {
     type: String,
@@ -68,6 +68,11 @@ paymentSchema.pre('save', async function(next) {
   if (!this.transactionId) {
     const count = await this.constructor.countDocuments();
     this.transactionId = `TXN${String(count + 1).padStart(8, '0')}`;
+  }
+  
+  // Initialize receipt object if not exists
+  if (!this.receipt) {
+    this.receipt = {};
   }
   
   if (!this.receipt.receiptNumber) {

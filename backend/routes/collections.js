@@ -5,8 +5,16 @@ const {
   getCollectionRequest,
   updateCollectionRequest,
   cancelCollectionRequest,
+  deleteCollectionRequest,
   getAllCollectionRequests,
-  assignDriver
+  assignDriver,
+  acceptCollectionRequest,
+  declineCollectionRequest,
+  getBinTag,
+  updateBinVolume,
+  updateBinSettings,
+  resolveBinAlert,
+  createBinTag
 } = require('../controllers/collectionController');
 const { protect, isAdminOrAuthority } = require('../middleware/auth');
 
@@ -21,9 +29,19 @@ router.get('/my-requests', getMyCollectionRequests);
 router.get('/:id', getCollectionRequest);
 router.put('/:id', updateCollectionRequest);
 router.put('/:id/cancel', cancelCollectionRequest);
+router.delete('/:id', deleteCollectionRequest);
+
+// Bin Tag / IoT Device routes
+router.post('/create-bin-tag', createBinTag);
+router.get('/bin-tag/:tagCode', getBinTag);
+router.put('/bin-tag/:tagCode/volume', updateBinVolume);
+router.put('/bin-tag/:tagCode/settings', updateBinSettings);
+router.put('/bin-tag/:tagCode/alerts/:alertId/resolve', resolveBinAlert);
 
 // Admin/Authority routes
 router.get('/', isAdminOrAuthority, getAllCollectionRequests);
 router.put('/:id/assign', isAdminOrAuthority, assignDriver);
+router.put('/:id/accept', isAdminOrAuthority, acceptCollectionRequest);
+router.put('/:id/decline', isAdminOrAuthority, declineCollectionRequest);
 
 module.exports = router;

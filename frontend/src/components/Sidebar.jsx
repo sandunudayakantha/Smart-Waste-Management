@@ -7,6 +7,7 @@ import {
   CreditCard, 
   History, 
   QrCode,
+  Smartphone,
   BarChart3,
   Users,
   FileText,
@@ -18,11 +19,11 @@ const Sidebar = () => {
 
   const userNavItems = [
     { to: '/', icon: Home, label: 'Dashboard' },
+    { to: '/my-bin', icon: QrCode, label: 'My Smart Bin' },
     { to: '/schedule', icon: Calendar, label: 'Schedule Collection' },
     { to: '/collections', icon: Package, label: 'My Collections' },
     { to: '/bills', icon: CreditCard, label: 'My Bills' },
     { to: '/payment-history', icon: History, label: 'Payment History' },
-    { to: '/qr-tag', icon: QrCode, label: 'QR Tag' },
   ]
 
   const adminNavItems = [

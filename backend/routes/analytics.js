@@ -1,21 +1,24 @@
 const express = require('express');
 const {
-  getDashboardAnalytics,
-  getEfficiencyReport,
-  getFinancialReport,
-  exportAnalytics
+  getRecyclingComposition,
+  getZoneInsights,
+  exportToPDF,
+  exportToCSV
 } = require('../controllers/analyticsController');
 const { protect, isAdminOrAuthority } = require('../middleware/auth');
 
 const router = express.Router();
 
-// All analytics routes require admin or authority access
+// All routes require authentication and admin/authority role
 router.use(protect);
 router.use(isAdminOrAuthority);
 
-router.get('/dashboard', getDashboardAnalytics);
-router.get('/efficiency', getEfficiencyReport);
-router.get('/financial', getFinancialReport);
-router.get('/export', exportAnalytics);
+// Analytics routes
+router.get('/recycling-composition', getRecyclingComposition);
+router.get('/zone-insights', getZoneInsights);
+
+// Export routes
+router.get('/export-pdf', exportToPDF);
+router.get('/export-csv', exportToCSV);
 
 module.exports = router;

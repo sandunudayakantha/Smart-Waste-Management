@@ -6,7 +6,9 @@ const {
   confirmPayment,
   getPaymentHistory,
   getAllBills,
-  generateReceipt
+  generateReceipt,
+  createPayment,
+  markBillAsPaid
 } = require('../controllers/billingController');
 const { protect, isAdminOrAuthority } = require('../middleware/auth');
 
@@ -19,6 +21,8 @@ router.use(protect);
 router.get('/my-bills', getMyBills);
 router.get('/payment-history', getPaymentHistory);
 router.get('/:id', getBill);
+router.post('/payment', createPayment);
+router.put('/:id/mark-paid', markBillAsPaid);
 router.post('/:id/payment-intent', createPaymentIntent);
 router.post('/:id/confirm-payment', confirmPayment);
 router.get('/:id/receipt', generateReceipt);

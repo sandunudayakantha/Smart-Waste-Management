@@ -5,12 +5,16 @@ import { AdminRoute } from './components/AdminRoute'
 import Layout from './components/Layout'
 import Login from './pages/Login'
 import Register from './pages/Register'
+import VerifyEmail from './pages/VerifyEmail'
+import AccountVerified from './pages/AccountVerified'
 import Dashboard from './pages/Dashboard'
 import ScheduleCollection from './pages/ScheduleCollection'
 import MyCollections from './pages/MyCollections'
 import MyBills from './pages/MyBills'
+import Payment from './pages/Payment'
 import PaymentHistory from './pages/PaymentHistory'
-import QRTag from './pages/QRTag'
+import MyBin from './pages/MyBin'
+import BindDevice from './pages/BindDevice'
 import AdminDashboard from './pages/admin/AdminDashboard'
 import AdminCollections from './pages/admin/AdminCollections'
 import AdminBills from './pages/admin/AdminBills'
@@ -24,6 +28,15 @@ function App() {
           {/* Public routes */}
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
+          <Route path="/verify-email" element={<VerifyEmail />} />
+          <Route path="/account-verified" element={<AccountVerified />} />
+          
+          {/* Device Binding (can be done during signup or later) */}
+          <Route path="/bind-device" element={
+            <ProtectedRoute>
+              <BindDevice />
+            </ProtectedRoute>
+          } />
           
           {/* Protected routes */}
           <Route path="/" element={
@@ -35,8 +48,9 @@ function App() {
             <Route path="schedule" element={<ScheduleCollection />} />
             <Route path="collections" element={<MyCollections />} />
             <Route path="bills" element={<MyBills />} />
+            <Route path="bills/:id/pay" element={<Payment />} />
             <Route path="payment-history" element={<PaymentHistory />} />
-            <Route path="qr-tag" element={<QRTag />} />
+            <Route path="my-bin" element={<MyBin />} />
             
             {/* Admin routes */}
             <Route path="admin" element={

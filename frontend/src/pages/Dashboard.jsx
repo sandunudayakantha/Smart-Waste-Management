@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import { Link } from 'react-router-dom'
-import axios from 'axios'
+import axios from '../utils/axios'
 import { 
   Package, 
   Calendar, 
@@ -31,8 +31,8 @@ const Dashboard = () => {
   const fetchDashboardData = async () => {
     try {
       const [collectionsResponse, billsResponse] = await Promise.all([
-        axios.get('/api/collections/my-requests'),
-        axios.get('/api/bills/my-bills')
+        axios.get('/collections/my-requests'),
+        axios.get('/bills/my-bills')
       ])
 
       const collections = collectionsResponse.data.data || []

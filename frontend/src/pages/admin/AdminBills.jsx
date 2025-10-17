@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import axios from 'axios'
+import axios from '../../utils/axios'
 import { CreditCard, Clock, CheckCircle, AlertTriangle, FileText, User, Calendar } from 'lucide-react'
 
 const AdminBills = () => {

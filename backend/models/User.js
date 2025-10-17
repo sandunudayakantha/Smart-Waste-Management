@@ -34,7 +34,7 @@ const userSchema = new mongoose.Schema({
     },
     state: {
       type: String,
-      required: [true, 'Please provide state']
+      default: ''
     },
     zipCode: {
       type: String,
@@ -66,8 +66,9 @@ const userSchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
-  emailVerificationToken: String,
+  emailVerificationCode: String,
   emailVerificationExpire: Date,
+  emailVerificationToken: String,
   resetPasswordToken: String,
   resetPasswordExpire: Date,
   createdAt: {
@@ -76,19 +77,15 @@ const userSchema = new mongoose.Schema({
   }
 });
 
-// Encrypt password before saving
+// No password hashing - save password as plain text
 userSchema.pre('save', async function(next) {
-  if (!this.isModified('password')) {
-    next();
-  }
-  
-  const salt = await bcrypt.genSalt(10);
-  this.password = await bcrypt.hash(this.password, salt);
+  // Skip password hashing - save as plain text
+  next();
 });
 
-// Match user entered password to hashed password in database
+// Match user entered password to plain text password in database
 userSchema.methods.matchPassword = async function(enteredPassword) {
-  return await bcrypt.compare(enteredPassword, this.password);
+  return enteredPassword === this.password;
 };
 
 module.exports = mongoose.model('User', userSchema);
