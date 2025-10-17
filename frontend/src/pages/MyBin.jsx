@@ -23,6 +23,7 @@ const MyBin = () => {
   const [loading, setLoading] = useState(true)
   const [volumeHistory, setVolumeHistory] = useState([])
   const [showSettings, setShowSettings] = useState(false)
+  const [updatingVolume, setUpdatingVolume] = useState(false)
   const [settingsForm, setSettingsForm] = useState({
     alertThreshold: 80,
     autoCollectionRequest: false,
@@ -85,10 +86,12 @@ const MyBin = () => {
   }
 
   const handleVolumeChange = async (change) => {
-    if (!bin) return
+    if (!bin || updatingVolume) return // Prevent rapid clicks
 
     const newVolume = Math.max(0, Math.min(100, bin.currentVolume + change))
+    const previousVolume = bin.currentVolume
     
+    setUpdatingVolume(true)
     try {
       const response = await axios.put(`/collections/bin-tag/${bin.tagCode}/volume`, { 
         volume: newVolume 
@@ -96,7 +99,14 @@ const MyBin = () => {
       
       setBin(response.data.data)
       
-      if (response.data.data.alerts && response.data.data.alerts.some(a => !a.isResolved)) {
+      // Check if threshold was crossed
+      const threshold = bin.settings?.alertThreshold || 80
+      if (previousVolume < threshold && newVolume >= threshold) {
+        toast.success(`Volume updated - Notification sent! Bin is ${newVolume}% full`)
+        
+        // Trigger a custom event to refresh notifications in Header
+        window.dispatchEvent(new CustomEvent('refreshNotifications'))
+      } else if (response.data.data.alerts && response.data.data.alerts.some(a => !a.isResolved)) {
         toast.success('Volume updated - New alert generated!')
         fetchBin()
       } else {
@@ -110,6 +120,9 @@ const MyBin = () => {
     } catch (error) {
       const message = error.response?.data?.message || 'Failed to update volume'
       toast.error(message)
+      console.error('Volume update error:', error)
+    } finally {
+      setUpdatingVolume(false)
     }
   }
 
@@ -389,7 +402,7 @@ const MyBin = () => {
         <div className="flex items-center justify-center space-x-4">
           <button
             onClick={() => handleVolumeChange(-10)}
-            disabled={bin.currentVolume === 0}
+            disabled={bin.currentVolume === 0 || updatingVolume}
             className="flex items-center space-x-2 px-6 py-3 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Minus className="h-5 w-5" />
@@ -398,7 +411,7 @@ const MyBin = () => {
           
           <button
             onClick={() => handleVolumeChange(-5)}
-            disabled={bin.currentVolume === 0}
+            disabled={bin.currentVolume === 0 || updatingVolume}
             className="px-6 py-3 bg-red-500 text-white rounded-lg hover:bg-red-600 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             -5%
@@ -406,7 +419,7 @@ const MyBin = () => {
           
           <button
             onClick={() => handleVolumeChange(5)}
-            disabled={bin.currentVolume === 100}
+            disabled={bin.currentVolume === 100 || updatingVolume}
             className="px-6 py-3 bg-green-500 text-white rounded-lg hover:bg-green-600 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             +5%
@@ -414,7 +427,7 @@ const MyBin = () => {
           
           <button
             onClick={() => handleVolumeChange(10)}
-            disabled={bin.currentVolume === 100}
+            disabled={bin.currentVolume === 100 || updatingVolume}
             className="flex items-center space-x-2 px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Plus className="h-5 w-5" />

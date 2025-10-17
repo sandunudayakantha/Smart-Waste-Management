@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import axios from '../utils/axios'
-import { CreditCard, Clock, CheckCircle, AlertTriangle, FileText } from 'lucide-react'
+import toast from 'react-hot-toast'
+import jsPDF from 'jspdf'
+import { CreditCard, Clock, CheckCircle, AlertTriangle, FileText, Download } from 'lucide-react'
 
 const MyBills = () => {
   const [bills, setBills] = useState([])
@@ -50,6 +52,102 @@ const MyBills = () => {
         return <FileText className="h-4 w-4" />
       default:
         return <Clock className="h-4 w-4" />
+    }
+  }
+
+  const downloadReceipt = async (bill) => {
+    try {
+      toast.loading('Generating receipt...', { id: 'receipt' })
+      
+      // Create PDF
+      const doc = new jsPDF()
+      
+      // Header
+      doc.setFillColor(37, 99, 235) // Blue color
+      doc.rect(0, 0, 210, 40, 'F')
+      
+      doc.setTextColor(255, 255, 255)
+      doc.setFontSize(24)
+      doc.text('BILL RECEIPT', 105, 20, { align: 'center' })
+      
+      doc.setFontSize(12)
+      doc.text('Smart Waste Management System', 105, 30, { align: 'center' })
+      
+      // Reset text color
+      doc.setTextColor(0, 0, 0)
+      
+      // Bill details
+      doc.setFontSize(10)
+      doc.text(`Bill Number: ${bill.billNumber}`, 20, 55)
+      doc.text(`Date: ${new Date(bill.createdAt).toLocaleDateString()}`, 20, 62)
+      doc.text(`Status: ${bill.status.toUpperCase()}`, 20, 69)
+      if (bill.paidDate) {
+        doc.text(`Paid Date: ${new Date(bill.paidDate).toLocaleDateString()}`, 20, 76)
+      }
+      
+      // Divider
+      doc.setDrawColor(200, 200, 200)
+      doc.line(20, 85, 190, 85)
+      
+      // Bill Information
+      doc.setFontSize(14)
+      doc.setFont(undefined, 'bold')
+      doc.text('Bill Information', 20, 95)
+      
+      doc.setFontSize(11)
+      doc.setFont(undefined, 'normal')
+      doc.text(`Description:`, 20, 105)
+      doc.text(`${bill.description || 'Waste collection service'}`, 70, 105)
+      
+      doc.text(`Amount:`, 20, 113)
+      doc.setFont(undefined, 'bold')
+      doc.text(`LKR ${bill.totalAmount.toFixed(2)}`, 70, 113)
+      
+      doc.setFont(undefined, 'normal')
+      doc.text(`Bill Type:`, 20, 121)
+      doc.text(`${bill.billType}`, 70, 121)
+      
+      if (bill.dueDate) {
+        doc.text(`Due Date:`, 20, 129)
+        doc.text(`${new Date(bill.dueDate).toLocaleDateString()}`, 70, 129)
+      }
+      
+      // Items
+      if (bill.items && bill.items.length > 0) {
+        doc.line(20, 137, 190, 137)
+        doc.setFontSize(14)
+        doc.setFont(undefined, 'bold')
+        doc.text('Bill Items', 20, 147)
+        
+        let yPos = 157
+        doc.setFontSize(10)
+        doc.setFont(undefined, 'normal')
+        
+        bill.items.forEach(item => {
+          doc.text(item.description, 20, yPos)
+          doc.text(`LKR ${item.amount.toFixed(2)}`, 150, yPos)
+          yPos += 8
+        })
+      }
+      
+      // Footer
+      const pageHeight = doc.internal.pageSize.height
+      doc.setFillColor(240, 240, 240)
+      doc.rect(0, pageHeight - 30, 210, 30, 'F')
+      
+      doc.setFontSize(9)
+      doc.setTextColor(100, 100, 100)
+      doc.text('Thank you for using Smart Waste Management System', 105, pageHeight - 18, { align: 'center' })
+      doc.text('This is a computer-generated receipt.', 105, pageHeight - 12, { align: 'center' })
+      doc.text(`Generated on: ${new Date().toLocaleString()}`, 105, pageHeight - 6, { align: 'center' })
+      
+      // Save PDF
+      doc.save(`Bill_${bill.billNumber}.pdf`)
+      
+      toast.success('Receipt downloaded successfully!', { id: 'receipt' })
+    } catch (error) {
+      console.error('Error generating receipt:', error)
+      toast.error('Failed to generate receipt', { id: 'receipt' })
     }
   }
 
@@ -191,12 +289,13 @@ const MyBills = () => {
 
                     <div className="flex space-x-2">
                       {bill.status === 'paid' && (
-                        <Link
-                          to={`/bills/${bill._id}/receipt`}
-                          className="btn-secondary text-sm"
+                        <button
+                          onClick={() => downloadReceipt(bill)}
+                          className="btn-secondary text-sm flex items-center space-x-2"
                         >
-                          View Receipt
-                        </Link>
+                          <Download className="h-4 w-4" />
+                          <span>Download Receipt</span>
+                        </button>
                       )}
                       
                       {['pending', 'overdue'].includes(bill.status) && (

@@ -11,7 +11,8 @@ import {
   BarChart3,
   Users,
   FileText,
-  Settings
+  Settings,
+  Scan
 } from 'lucide-react'
 
 const Sidebar = () => {
@@ -28,6 +29,7 @@ const Sidebar = () => {
 
   const adminNavItems = [
     { to: '/admin', icon: BarChart3, label: 'Admin Dashboard' },
+    { to: '/admin/scanner', icon: Scan, label: 'QR Scanner' },
     { to: '/admin/collections', icon: Package, label: 'All Collections' },
     { to: '/admin/bills', icon: CreditCard, label: 'All Bills' },
     { to: '/admin/analytics', icon: BarChart3, label: 'Analytics' },

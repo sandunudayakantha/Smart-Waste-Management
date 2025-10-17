@@ -1,6 +1,7 @@
 const CollectionRequest = require('../models/CollectionRequest');
 const BinTag = require('../models/BinTag');
 const Bill = require('../models/Bill');
+const Notification = require('../models/Notification');
 
 // @desc    Create new collection request
 // @route   POST /api/collections
@@ -363,6 +364,17 @@ exports.acceptCollectionRequest = async (req, res, next) => {
     collectionRequest.status = 'confirmed';
     await collectionRequest.save();
 
+    // Create notification for user
+    await Notification.create({
+      userId: collectionRequest.userId,
+      type: 'collection_accepted',
+      title: 'Collection Request Accepted',
+      message: `Your collection request for ${collectionRequest.wasteType} waste has been accepted by the authority.`,
+      relatedId: collectionRequest._id,
+      relatedModel: 'CollectionRequest',
+      priority: 'high'
+    });
+
     res.status(200).json({
       success: true,
       message: 'Collection request accepted successfully',
@@ -403,6 +415,17 @@ exports.declineCollectionRequest = async (req, res, next) => {
         : `Decline Reason: ${reason}`;
     }
     await collectionRequest.save();
+
+    // Create notification for user
+    await Notification.create({
+      userId: collectionRequest.userId,
+      type: 'collection_declined',
+      title: 'Collection Request Declined',
+      message: `Your collection request for ${collectionRequest.wasteType} waste has been declined.${reason ? ` Reason: ${reason}` : ''}`,
+      relatedId: collectionRequest._id,
+      relatedModel: 'CollectionRequest',
+      priority: 'medium'
+    });
 
     res.status(200).json({
       success: true,
@@ -453,6 +476,7 @@ exports.getBinTag = async (req, res, next) => {
 // @route   PUT /api/collections/bin-tag/:tagCode/volume
 // @access  Private
 exports.updateBinVolume = async (req, res, next) => {
+  // Extra protection: wrap everything in try-catch
   try {
     const { volume } = req.body;
 
@@ -463,7 +487,17 @@ exports.updateBinVolume = async (req, res, next) => {
       });
     }
 
-    const binTag = await BinTag.findOne({ tagCode: req.params.tagCode });
+    // Find bin tag with error handling
+    let binTag;
+    try {
+      binTag = await BinTag.findOne({ tagCode: req.params.tagCode });
+    } catch (dbError) {
+      console.error('❌ Database error finding bin tag:', dbError);
+      return res.status(500).json({
+        success: false,
+        message: 'Database error while finding bin tag'
+      });
+    }
     
     if (!binTag) {
       return res.status(404).json({
@@ -480,8 +514,40 @@ exports.updateBinVolume = async (req, res, next) => {
       });
     }
 
-    // Update volume using the model method
-    await binTag.updateVolume(volume, 'manual');
+    // Store previous volume to check if threshold crossed
+    const previousVolume = binTag.currentVolume;
+    const threshold = binTag.settings?.alertThreshold || 80;
+
+    // Update volume using the model method with error handling
+    try {
+      await binTag.updateVolume(volume, 'manual');
+    } catch (updateError) {
+      console.error('❌ Error updating volume:', updateError);
+      return res.status(500).json({
+        success: false,
+        message: 'Error updating bin volume'
+      });
+    }
+
+    // Check if volume crossed threshold (going up) - with error handling
+    if (previousVolume < threshold && volume >= threshold) {
+      try {
+        // Create notification for user
+        await Notification.create({
+          userId: req.user.id,
+          type: 'system',
+          title: 'Bin Alert',
+          message: `Your waste bin is ${volume}% full. Consider scheduling a collection soon.`,
+          relatedId: binTag._id,
+          relatedModel: 'BinTag',
+          priority: 'high'
+        });
+        console.log(`📢 Notification sent: Bin ${volume}% full for user ${req.user.id}`);
+      } catch (notifError) {
+        console.error('❌ Error creating notification:', notifError);
+        // Continue anyway - notification failure shouldn't break volume update
+      }
+    }
 
     res.status(200).json({
       success: true,
@@ -489,7 +555,15 @@ exports.updateBinVolume = async (req, res, next) => {
       data: binTag
     });
   } catch (error) {
-    next(error);
+    console.error('❌ Critical error in updateBinVolume:', error);
+    console.error('Stack:', error.stack);
+    // Always send a response - never crash
+    if (!res.headersSent) {
+      res.status(500).json({
+        success: false,
+        message: 'Internal server error updating volume'
+      });
+    }
   }
 };
 
@@ -621,6 +695,101 @@ exports.createBinTag = async (req, res, next) => {
     res.status(201).json({
       success: true,
       data: binTag
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Scan user's QR code and get their accepted collections (Authority)
+// @route   GET /api/collections/scan-user-qr/:qrCode
+// @access  Private (Admin/Authority)
+exports.scanUserQR = async (req, res, next) => {
+  try {
+    const { qrCode } = req.params;
+
+    // Find user by tagId (QR code)
+    const User = require('../models/User');
+    const user = await User.findOne({ tagId: qrCode });
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found with this QR code'
+      });
+    }
+
+    // Get user's accepted/confirmed collection requests
+    const collections = await CollectionRequest.find({
+      userId: user._id,
+      status: { $in: ['confirmed', 'in-progress'] }
+    }).sort({ preferredDate: -1 });
+
+    res.status(200).json({
+      success: true,
+      data: {
+        user: {
+          id: user._id,
+          name: user.name,
+          email: user.email,
+          phone: user.phone,
+          address: user.address,
+          tagId: user.tagId
+        },
+        collections
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Mark collection as completed (Authority)
+// @route   PUT /api/collections/:id/complete
+// @access  Private (Admin/Authority)
+exports.completeCollection = async (req, res, next) => {
+  try {
+    const collectionRequest = await CollectionRequest.findById(req.params.id);
+
+    if (!collectionRequest) {
+      return res.status(404).json({
+        success: false,
+        message: 'Collection request not found'
+      });
+    }
+
+    // Update status to completed
+    collectionRequest.status = 'completed';
+    collectionRequest.actualDate = new Date();
+    await collectionRequest.save();
+
+    // Reset user's bin volume to 0 (waste collected!)
+    const User = require('../models/User');
+    const user = await User.findById(collectionRequest.userId);
+    
+    if (user && user.tagId) {
+      const binTag = await BinTag.findOne({ tagCode: user.tagId });
+      if (binTag) {
+        await binTag.updateVolume(0, 'system');
+        console.log(`✓ Bin volume reset to 0% for user: ${user.email}`);
+      }
+    }
+
+    // Create notification for user
+    await Notification.create({
+      userId: collectionRequest.userId,
+      type: 'collection_completed',
+      title: 'Collection Completed',
+      message: `Your ${collectionRequest.wasteType} waste collection has been completed successfully. Your bin has been emptied.`,
+      relatedId: collectionRequest._id,
+      relatedModel: 'CollectionRequest',
+      priority: 'high'
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Collection completed, bin emptied, and user notified',
+      data: collectionRequest
     });
   } catch (error) {
     next(error);

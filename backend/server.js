@@ -8,6 +8,35 @@ const path = require('path');
 // Load env vars
 dotenv.config();
 
+// ==========================================
+// CRITICAL: Handle uncaught exceptions FIRST
+// This prevents the server from crashing
+// ==========================================
+process.on('uncaughtException', (err) => {
+  console.log('\n❌ ==================== UNCAUGHT EXCEPTION ====================');
+  console.log(`Error: ${err.message}`);
+  console.log('Stack:', err.stack);
+  console.log('⚠️  Server continuing in development mode (not crashing)...\n');
+  // Don't exit in development
+  if (process.env.NODE_ENV === 'production') {
+    console.log('Production mode: Exiting process...');
+    process.exit(1);
+  }
+});
+
+// Handle unhandled promise rejections
+process.on('unhandledRejection', (err, promise) => {
+  console.log('\n❌ ================ UNHANDLED PROMISE REJECTION ================');
+  console.log(`Error: ${err.message}`);
+  console.log('Stack:', err.stack);
+  console.log('⚠️  Server continuing in development mode (not crashing)...\n');
+  // Don't exit in development
+  if (process.env.NODE_ENV === 'production') {
+    console.log('Production mode: Exiting process...');
+    process.exit(1);
+  }
+});
+
 // Connect to database
 const connectDB = require('./config/database');
 connectDB();
@@ -46,6 +75,7 @@ app.use('/api/collections', require('./routes/collections'));
 app.use('/api/bills', require('./routes/bills'));
 app.use('/api/analytics', require('./routes/analytics'));
 app.use('/api/devices', require('./routes/devices'));
+app.use('/api/notifications', require('./routes/notifications'));
 
 // Health check route
 app.get('/api/health', (req, res) => {
@@ -71,16 +101,11 @@ app.use(errorHandler);
 const PORT = process.env.PORT || 5003;
 
 const server = app.listen(PORT, () => {
-  console.log(`Server running in ${process.env.NODE_ENV} mode on port ${PORT}`);
+  console.log(`✅ Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
+  console.log(`✅ Crash protection enabled - server will NOT stop on errors\n`);
 });
 
-// Handle unhandled promise rejections
-process.on('unhandledRejection', (err, promise) => {
-  console.log(`Error: ${err.message}`);
-  // Close server & exit process
-  server.close(() => {
-    process.exit(1);
-  });
-});
+// Increase max event listeners to prevent warnings
+process.setMaxListeners(20);
 
 module.exports = app;

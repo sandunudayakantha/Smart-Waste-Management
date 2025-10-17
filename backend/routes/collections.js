@@ -14,7 +14,9 @@ const {
   updateBinVolume,
   updateBinSettings,
   resolveBinAlert,
-  createBinTag
+  createBinTag,
+  scanUserQR,
+  completeCollection
 } = require('../controllers/collectionController');
 const { protect, isAdminOrAuthority } = require('../middleware/auth');
 
@@ -40,8 +42,10 @@ router.put('/bin-tag/:tagCode/alerts/:alertId/resolve', resolveBinAlert);
 
 // Admin/Authority routes
 router.get('/', isAdminOrAuthority, getAllCollectionRequests);
+router.get('/scan-user-qr/:qrCode', isAdminOrAuthority, scanUserQR);
 router.put('/:id/assign', isAdminOrAuthority, assignDriver);
 router.put('/:id/accept', isAdminOrAuthority, acceptCollectionRequest);
 router.put('/:id/decline', isAdminOrAuthority, declineCollectionRequest);
+router.put('/:id/complete', isAdminOrAuthority, completeCollection);
 
 module.exports = router;

@@ -19,6 +19,7 @@ import AdminDashboard from './pages/admin/AdminDashboard'
 import AdminCollections from './pages/admin/AdminCollections'
 import AdminBills from './pages/admin/AdminBills'
 import AdminAnalytics from './pages/admin/AdminAnalytics'
+import AuthorityScanner from './pages/admin/AuthorityScanner'
 
 function App() {
   return (
@@ -71,6 +72,11 @@ function App() {
             <Route path="admin/analytics" element={
               <AdminRoute>
                 <AdminAnalytics />
+              </AdminRoute>
+            } />
+            <Route path="admin/scanner" element={
+              <AdminRoute>
+                <AuthorityScanner />
               </AdminRoute>
             } />
           </Route>
